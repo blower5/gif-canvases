@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html>
+	<head>
+		<title>gifcanvas</title>
+	</head>
+	<body style="background-color:#aaa; width: 720px;white-space: preserve nowrap; font-family:monospace; text-shadow: 12px 5px 7px #000; ">
+		<canvas width="364" height="73" id="main" style="margin: 10px 10px; box-shadow: 12px 5px 7px #0007"></canvas>
+		<script>
+			window.addEventListener('DOMContentLoaded', (event) => {
+				
+				let canvas = document.getElementById('main');
+				let width = canvas.clientWidth;
+				let height = canvas.clientHeight;
+				let ctx = canvas.getContext('2d');
+
+				let FRAME_RATE = 30;
+				let DT = 1000/FRAME_RATE;
+				
+				let vw = width/100;
+				let vh = height/100;
+
+				function getGradient(x) {
+					let p = ["#500","#900","#f30","#e83","#ed6"];
+					//palette swapping
+					for (let i = 0; i < (T*0.001)%5|0; i++) p.unshift(p.pop());
+					let g = ctx.createLinearGradient(x,0,width+x,0);
+					g.a = g.addColorStop;
+					g.a(0,    p[0]);
+					g.a(.105, p[0]);
+					g.a(.11,  p[3]);
+					g.a(.13,  p[3]);
+					
+					g.a(.135, p[1]);
+					g.a(.17,  p[1]);
+					g.a(.175, p[4]);
+					g.a(.295, p[4]);
+					
+					g.a(.30,  p[2]);
+					g.a(.32,  p[2]);
+					g.a(.325, p[4]);
+					g.a(.385, p[4]);
+					
+					g.a(.39,  p[1]);
+					g.a(.5,   p[1]);
+					
+					
+					
+					g.a(.5,   p[2]);
+					g.a(.605, p[2]);
+					g.a(.61,  p[0]);
+					g.a(.63,  p[0]);
+					
+					g.a(.635, p[1]);
+					g.a(.67,  p[1]);
+					g.a(.675, p[3]);
+					g.a(.795, p[3]);
+					
+					g.a(.80,  p[4]);
+					g.a(.82,  p[4]);
+					g.a(.825, p[1]);
+					g.a(.885, p[1]);
+					
+					g.a(.89,  p[2]);
+					g.a(1,    p[2]);
+					return g;
+				}	
+
+
+				ctx.clearRect(0, 0, width, height);
+				
+				let phrase = "Download Our Cranford Menu. VIEW OUR BERNARDSVILLE MENU. Download Our Bernardsville Menu. Blower 5. All Items Are 100% Vegan & Organic.";
+				let sp = phrase.split("");
+				ctx.font = "16px serif"
+				
+				function draw_outlined_text(t,x,y,color="white",coloroutline="black",cx=ctx) {
+					cx.fillStyle = coloroutline;
+					cx.fillText(t,x,y+1);
+					cx.fillText(t,x,y-1);
+					cx.fillText(t,x+1,y);
+					cx.fillText(t,x-1,y);
+					
+					cx.fillText(t,x,y+2);
+					cx.fillText(t,x,y-2);
+					
+					cx.fillText(t,x+2,y);
+					cx.fillText(t,x-2,y);
+					
+					cx.fillStyle = color;
+					cx.fillText(t,x,y);
+				}
+				
+				let T = 0;
+				function draw() {
+				
+					//background
+					//a simple wave would be 1/d where d is the period
+					//for earthbound style interlacing backgrounds, choose
+					//a period d and a coprime n like drawing a star (polygram {n/d})
+					let freq = 3.06/9;
+					for (let i = 0; i<height; i++) {
+						let gradx = Math.sin(i*Math.PI*2*freq + T*0.001)*vw*8;
+						ctx.fillStyle = getGradient(gradx,i);
+						ctx.fillRect(0,i,width,1);
+					}
+
+					//draw letters
+					for (let i in sp) {
+						let x  = (i*15 - (T*0.09))+380;
+						let y  = (50*vh)+Math.sin(i*.4 + T*0.004)*(30*vh)+5;
+						
+						let c = "white";
+						if (i > 89) {
+							if (i < 100) {
+								if ( Math.floor((T*0.004)%2) == 0) {
+									c = "black"
+								}
+							}
+						}
+						
+						draw_outlined_text(sp[i],x+2,y+3,"black");
+						draw_outlined_text(sp[i],x,y,c);
+					}
+					
+					//draw 1px border
+					ctx.fillStyle = "black";
+					ctx.fillRect(0,0,width,1);
+					ctx.fillRect(0,height-1,width,1);
+					ctx.fillRect(0,0,1,height);
+					ctx.fillRect(width-1,0,1,height);
+					
+					T+=DT;
+					T%=30000;
+				}
+				
+				
+				setInterval(draw, DT);
+				
+				let p = document.createElement("p");
+				p.textContent = document.body.innerHTML;
+				document.body.appendChild(p);
+			});
+		</script>
+	</body>
+<html>
