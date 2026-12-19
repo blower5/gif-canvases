@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html>
+	<head>
+		<title>gifcanvas</title>
+	</head>
+	<body style="background-color:#aaa; width: 720px;white-space: preserve nowrap; font-family:monospace; text-shadow: 12px 5px 7px #000; ">
+		<canvas width="230" height="205" id="main" style="margin: 10px 10px; box-shadow: 12px 5px 7px #0007"></canvas>
+		<script>
+			window.addEventListener('DOMContentLoaded', (event) => {
+				
+				let OBJ_LIST = [];
+				const DEBUG = 1;
+				
+				let FRAME_RATE = 75;
+				let DT = 1000/FRAME_RATE;
+
+				let canvas = document.getElementById('main');
+				let width = canvas.clientWidth;
+				let height = canvas.clientHeight;
+				let ctx = canvas.getContext('2d');
+
+				
+				ctx.clearRect(0, 0, width, height);
+				
+				let phrase = "YOU HAVE TO ALWAYS BE MAKING SOMETHING ... YOU ARE GOING TO FEEL THE SAME WAY NO MATTER WHAT THE ONLY DIFFERENCE IS IF YOU HAVE SOMETHING OR NOTHING AT THE END";
+				let sp = phrase.split("");
+			
+				function draw_outlined_text(t,x,y,color="white",coloroutline="black",cx=ctx) {
+					cx.fillStyle = coloroutline;
+					let a = [[0,1],[0,-1],[1,0],[-1,0],[0,2],[0,-2],[2,0],[-2,0]];
+					for (let i of a) {
+						cx.fillText(t,x+i[0],y+i[1])
+					}
+					cx.fillStyle = color;
+					cx.fillText(t,x,y);
+				}
+				
+				function draw_box_letter(t,x,y,color="white",box="black",cx=ctx) {
+					cx.fillStyle = "#FFFFFF60";//glow
+					cx.fillRect(x-4,y-14,20,20);
+					
+					cx.fillStyle = box;//black box
+					cx.fillRect(x-3,y-13,18,18);
+					
+					draw_outlined_text(t,x+1,y,color);
+					
+					cx.fillStyle = "#FFFFFF40";//specular shine
+					cx.fillRect(x-3,y-13,18,7);
+				}
+				
+				function lerp(a,b,r) {
+					return a*(1-r)+b*r;
+				}
+				
+				function draw_spring(x1,y1,x2,y2,color="#0F0") {
+					ctx.strokeStyle = color;
+					let cycles = 4;
+					let cyclevector = [[0,0],[5,1],[7,2],[5,3],[0,4],[-5,5],[-7,6],[-5,7],[0,8]];
+					
+					ctx.beginPath();
+					ctx.moveTo(x1,y1);
+					for (let i = 0; i<cycles; i++) {
+						for (let j of cyclevector) {
+							ctx.lineTo(  lerp(x1,x2,i/cycles)+j[0],  lerp(y1,y2,i/cycles)+j[1]);
+						}
+					}
+					ctx.stroke();
+				}				
+				
+				class Ltr {
+					constructor(id,t, x, y) {
+						this.id = parseInt(id);
+						this.t = t;
+						this.x = x;
+						this.y = y;
+						this.vel = 0;
+						this.timer = 0;
+						this.accR = 0;
+						this.accSP = 0;
+					}
+					update() {
+						
+						//freeze
+						if ( this.y < -55 ) return;
+						if ( this.y > height + 75 ) {
+							this.y -= 4*DT*0.03;
+							return;
+						}
+						
+						//reset the timer if its finished
+						if (this.timer == 0) {
+							this.timer = parseInt(Math.random()*70-35)
+						} else {
+							//tick timer down 1 (towards 0)
+							this.timer -= Math.sign(this.timer);
+						}
+						//use a smoothed, clamped timer as acceleration
+						this.accR = this.accR*0.7 + Math.sign(this.timer)*0.3;
+						
+						//calulate spring force (acceleration)
+						this.accSP = 0;
+						if (this.id != 0) {
+							//the blocks are always 26 apart on the y axis so to skip
+							//some calculations (y2-y1)**2 appears as 676
+							let d = Math.sqrt( (OBJ_LIST[this.id-1].x - this.x)**2 + 676 );
+							d -= 26; //lets just say the spring force at length 26 is 0
+							this.accSP += d * Math.sign( OBJ_LIST[this.id-1].x - this.x );
+						}
+						if (this.id < 158) {
+							let d = Math.sqrt( (OBJ_LIST[this.id+1].x - this.x)**2 + 676 );
+							d -= 26;
+							this.accSP += d * Math.sign( OBJ_LIST[this.id+1].x - this.x );
+						}
+						
+						this.vel += this.accR*0.1*DT*0.03;
+						this.vel += this.accSP*0.03*DT*0.03;
+						
+						//tanh clamp looks more natural
+						this.vel = Math.tanh(this.vel/35)*35; 
+						
+						//bounce on wall
+						if (this.x > width-15 || this.x < 4) this.vel *= -0.8; 
+						this.x += this.vel*DT*0.03;
+						this.y -= 4*DT*0.03;
+						
+						//draw
+						
+						if (this.id != 0) {
+							draw_spring(OBJ_LIST[this.id-1].x,this.y-26, this.x,this.y);
+						}
+						
+						ctx.font = "16px monospace";
+						draw_box_letter(this.t,this.x,this.y);
+						if (DEBUG > 0) {
+							ctx.font = "9px Arial";
+							draw_outlined_text(this.timer.toFixed(),this.x+20,this.y-5)
+							draw_outlined_text(this.vel.toFixed(2),this.x+20,this.y+5)
+							
+							draw_outlined_text(this.accR.toFixed(2),this.x-30,this.y-5,"#0F0")
+							draw_outlined_text(this.accSP.toFixed(2),this.x-30,this.y+5,"#0F0")
+						}
+						
+					}
+				}
+				
+				//set up list of letter objects
+				function setup() {
+					OBJ_LIST = [];
+					for (let i in sp) {
+						OBJ_LIST.push( new Ltr(i,sp[i],width/2,height+i*26+30));
+					}
+				}
+				
+				
+				function draw() {
+					ctx.fillStyle = "#808080";
+					ctx.fillRect(0,0,width,height);
+					
+					for (let i in OBJ_LIST) {
+						OBJ_LIST[i].update();
+					}
+					
+					//outline
+					ctx.fillStyle = "black";
+					ctx.fillRect(0,0,width,1);
+					ctx.fillRect(0,height-1,width,1);
+					ctx.fillRect(0,0,1,height);
+					ctx.fillRect(width-1,0,1,height);
+				}
+				setup();
+				setInterval(setup, 37000);
+				setInterval(draw, DT);
+				
+				let p = document.createElement("p");
+				p.textContent = document.body.innerHTML;
+				document.body.appendChild(p);
+			});
+		</script>
+	</body>
+<html>
